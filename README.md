@@ -149,7 +149,7 @@ Regardless of the streaming approach used, each streaming message is a plain `t:
 
 ## Function calling
 
-Ollama 0.3 and later versions support tool use and function calling on compatible models. Note that Ollama currently doesn't support tool use with streaming requests, so avoid setting `:stream` to `true`.
+Ollama 0.3 and later versions support tool use and function calling on compatible models. Ollama 0.8 and later versions can also stream responses that contain tool calls.
 
 Using tools typically involves at least two round-trip requests to the model. Begin by defining one or more tools using a schema similar to ChatGPT's. Provide clear and concise descriptions for the tool and each argument.
 

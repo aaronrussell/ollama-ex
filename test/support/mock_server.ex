@@ -367,6 +367,42 @@ defmodule Ollama.MockServer do
       """
     ],
 
+    chat_tool_calls: [
+      """
+      {
+        "model": "qwen3",
+        "message": {"role": "assistant", "content": "", "thinking": "hmm"},
+        "done": false
+      }
+      """,
+      """
+      {
+        "model": "qwen3",
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [{"function": {"name": "get_weather", "arguments": {"city": "Paris"}}}]
+        },
+        "done": false
+      }
+      """,
+      """
+      {
+        "model": "qwen3",
+        "message": {"role": "assistant", "content": ""},
+        "done": true,
+        "total_duration": 4883583458,
+        "eval_count": 282
+      }
+      """
+    ],
+
+    completion_thinking: [
+      ~s({"model": "gpt-oss", "response": "", "thinking": "a", "done": false}),
+      ~s({"model": "gpt-oss", "response": "", "thinking": "b", "done": false}),
+      ~s({"model": "gpt-oss", "response": "ok", "done": true}),
+    ],
+
     create_model: [
       ~s({"status": "reading model metadata"}),
       ~s({"status": "creating system layer"}),
@@ -421,6 +457,8 @@ defmodule Ollama.MockServer do
         respond(conn, :chat_structured)
       %{"model" => "gpt-oss", "think" => true} ->
         respond(conn, :chat_thinking)
+      %{"model" => "qwen3", "stream" => true} ->
+        stream(conn, :chat_tool_calls)
       %{"model" => "mistral-nemo", "messages" => msgs} when length(msgs) == 1 ->
         respond(conn, :tool_call)
       %{"model" => "mistral-nemo", "messages" => msgs} when length(msgs) > 1 ->
@@ -433,6 +471,8 @@ defmodule Ollama.MockServer do
     case conn.body_params do
       %{"format" => fmt} when is_map(fmt) ->
         respond(conn, :completion_structured)
+      %{"model" => "gpt-oss", "stream" => true} ->
+        stream(conn, :completion_thinking)
       %{"model" => "gpt-oss", "think" => true} ->
         respond(conn, :completion_thinking)
       _ -> handle_request(conn, :completion)

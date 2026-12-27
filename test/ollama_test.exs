@@ -415,6 +415,36 @@ defmodule OllamaTest do
       assert Ollama.StreamCatcher.get_state(pid) |> length() == 3
       GenServer.stop(pid)
     end
+
+    test "merges tool calls and thinking from separate chat chunks", %{client: client} do
+      {:ok, pid} = Ollama.StreamCatcher.start_link()
+      assert {:ok, task} = Ollama.chat(client, [
+        model: "qwen3",
+        messages: [
+          %{role: "user", content: "What is the weather in Paris?"}
+        ],
+        stream: pid,
+      ])
+
+      assert {:ok, %{"message" => message}} = Task.await(task)
+      assert message["thinking"] == "hmm"
+      assert [%{"function" => %{"name" => "get_weather"}}] = message["tool_calls"]
+      GenServer.stop(pid)
+    end
+
+    test "concatenates thinking from completion chunks", %{client: client} do
+      {:ok, pid} = Ollama.StreamCatcher.start_link()
+      assert {:ok, task} = Ollama.completion(client, [
+        model: "gpt-oss",
+        prompt: "Why is the sky blue?",
+        think: true,
+        stream: pid,
+      ])
+
+      assert {:ok, body} = Task.await(task)
+      assert body["thinking"] == "ab"
+      GenServer.stop(pid)
+    end
   end
 
   describe "using tools" do

@@ -168,8 +168,8 @@ defmodule Ollama do
   ## Function calling
 
   Ollama 0.3 and later versions support tool use and function calling on
-  compatible models. Note that Ollama currently doesn't support tool use with
-  streaming requests, so avoid setting `:stream` to `true`.
+  compatible models. Ollama 0.8 and later versions can also stream responses
+  that contain tool calls.
 
   Using tools typically involves at least two round-trip requests to the model.
   Begin by defining one or more tools using a schema similar to ChatGPT's.
@@ -399,7 +399,7 @@ defmodule Ollama do
     ],
     tools: [
       type: {:list, {:map, schema(:tool_def).schema}},
-      doc: "Tools for the model to use if supported (requires `stream` to be `false`)",
+      doc: "Tools for the model to use if supported",
     ],
     format: [
       type: {:or, [:string, @permissive_map]},
@@ -1117,23 +1117,26 @@ defmodule Ollama do
     update_in(res.body, fn body ->
       Map.merge(body, data, fn
         "response", prev, next -> prev <> next
-        "message", prev, next ->
-          acc = update_in(prev, ["content"], & &1 <> next["content"])
-
-          if Map.has_key?(prev, "thinking") and Map.has_key?(next, "thinking") do
-            update_in(acc, ["thinking"], & &1 <> next["thinking"])
-          else
-            acc
-          end
-          #Enum.reduce(["content", "thinking"], prev, fn key, acc ->
-          #  update_in(acc, [key], & &1 <> Map.get(next, key, ""))
-          #end)
+        "thinking", prev, next -> prev <> next
+        "message", prev, next -> merge_message(prev, next)
         _key, _prev, next -> next
       end)
     end)
   end
 
   defp stream_merge(res, data), do: put_in(res.body, data)
+
+  # Merges the message of a chat chunk into the accumulated message
+  @spec merge_message(map(), map()) :: map()
+  defp merge_message(prev, next) do
+    Map.merge(prev, next, fn
+      key, prev, next when key in ["content", "thinking"] and is_binary(prev) and is_binary(next) ->
+        prev <> next
+      "tool_calls", prev, next when is_list(prev) and is_list(next) -> prev ++ next
+      _key, prev, nil -> prev
+      _key, _prev, next -> next
+    end)
+  end
 
   # Recieve messages into a stream
   defp stream_next(%Task{pid: pid, ref: ref} = task) do
